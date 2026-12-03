@@ -1,5 +1,11 @@
 import { createClient } from '@/lib/supabase/server'
-import { NextRequest, NextResponse } from 'next/server'
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
 
 // GET /api/alerts — fetch user's saved alerts
 export async function GET() {
@@ -7,7 +13,7 @@ export async function GET() {
   const { data: { user }, error: authError } = await supabase.auth.getUser()
 
   if (authError || !user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return jsonResponse({ error: 'Unauthorized' }, 401)
   }
 
   const { data, error } = await supabase
@@ -17,19 +23,19 @@ export async function GET() {
     .order('saved_at', { ascending: false })
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return jsonResponse({ error: error.message }, 500)
   }
 
-  return NextResponse.json({ alerts: data })
+  return jsonResponse({ alerts: data })
 }
 
 // POST /api/alerts — save a new alert
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const supabase = await createClient()
   const { data: { user }, error: authError } = await supabase.auth.getUser()
 
   if (authError || !user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return jsonResponse({ error: 'Unauthorized' }, 401)
   }
 
   const body = await request.json()
@@ -53,24 +59,24 @@ export async function POST(request: NextRequest) {
     .single()
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return jsonResponse({ error: error.message }, 500)
   }
 
-  return NextResponse.json({ alert: data }, { status: 201 })
+  return jsonResponse({ alert: data }, 201)
 }
 
 // DELETE /api/alerts?id=... — delete an alert
-export async function DELETE(request: NextRequest) {
+export async function DELETE(request: Request) {
   const supabase = await createClient()
   const { data: { user }, error: authError } = await supabase.auth.getUser()
 
   if (authError || !user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return jsonResponse({ error: 'Unauthorized' }, 401)
   }
 
-  const id = request.nextUrl.searchParams.get('id')
+  const id = new URL(request.url).searchParams.get('id')
   if (!id) {
-    return NextResponse.json({ error: 'Missing id parameter' }, { status: 400 })
+    return jsonResponse({ error: 'Missing id parameter' }, 400)
   }
 
   const { error } = await supabase
@@ -80,8 +86,8 @@ export async function DELETE(request: NextRequest) {
     .eq('user_id', user.id) // RLS double-check
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return jsonResponse({ error: error.message }, 500)
   }
 
-  return NextResponse.json({ success: true })
+  return jsonResponse({ success: true })
 }
